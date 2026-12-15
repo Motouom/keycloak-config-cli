@@ -69,6 +69,10 @@ If you don't want to delete properties of a specific type, you can disable this 
 ```properties
 import.managed.required-action=no-delete
 ```
+
+Set `import.managed.sub-group=no-delete` to preserve omitted subgroups under groups that stay in Keycloak, even when `import.managed.group=full`.
+Deleting a top-level group also deletes its descendants in Keycloak. With `import.managed.sub-group=full`, subgroup cleanup follows the import configuration regardless of remote state.
+
 ### State management
 
-If `import.remote-state.enabled` is set to `true` (default value), keycloak-config-cli will purge only resources they created before by keycloak-config-cli. If `import.remote-state.enabled` is set to `false`, keycloak-config-cli will purge all existing entities if they are not defined in import json.
+For resource types tracked in remote state, such as top-level groups, `import.remote-state.enabled=true` (the default) limits deletion to resources recorded in that state. With remote state disabled, cleanup compares existing resources against the import configuration.

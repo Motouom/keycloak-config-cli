@@ -188,12 +188,13 @@ class GroupImportServiceTest {
     class DeletingGroupsWithFullManagement {
 
         private final String realmName = "someRealm";
+        private final ImportConfigProperties.ImportManagedProperties managed =
+                mock(ImportConfigProperties.ImportManagedProperties.class);
         private final ImportConfigProperties.ImportRemoteStateProperties remoteState =
                 mock(ImportConfigProperties.ImportRemoteStateProperties.class);
 
         @BeforeEach
         void init() {
-            ImportConfigProperties.ImportManagedProperties managed = mock(ImportConfigProperties.ImportManagedProperties.class);
             when(managed.getGroup()).thenReturn(ImportManagedPropertiesValues.FULL);
             when(importConfigProperties.getManaged()).thenReturn(managed);
             when(importConfigProperties.getRemoteState()).thenReturn(remoteState);
@@ -231,6 +232,43 @@ class GroupImportServiceTest {
 
             verify(groupRepository).deleteGroup(realmName, "managedId");
             verify(groupRepository).deleteGroup(realmName, "unmanagedId");
+        }
+
+        @Test
+        void importGroups_shouldPreserveOmittedSubgroupsInNoDeleteMode() {
+            RealmImport realmImport = realmImportWithOmittedSubgroup(ImportManagedPropertiesValues.NO_DELETE);
+
+            groupImportService.importGroups(realmImport);
+
+            verify(groupRepository, never()).deleteGroup(realmName, "manualId");
+            verify(groupRepository).deleteGroup(realmName, "managedId");
+        }
+
+        @Test
+        void importGroups_shouldDeleteOmittedSubgroupsInFullMode() {
+            RealmImport realmImport = realmImportWithOmittedSubgroup(ImportManagedPropertiesValues.FULL);
+
+            groupImportService.importGroups(realmImport);
+
+            verify(groupRepository).deleteGroup(realmName, "manualId");
+            verify(groupRepository).deleteGroup(realmName, "managedId");
+        }
+
+        private RealmImport realmImportWithOmittedSubgroup(ImportManagedPropertiesValues subGroupMode) {
+            GroupRepresentation parent = group("parentId", "Parent");
+            GroupRepresentation manual = group("manualId", "Manual");
+            manual.setPath("/Parent/Manual");
+
+            when(managed.getSubGroup()).thenReturn(subGroupMode);
+            when(remoteState.isEnabled()).thenReturn(true);
+            when(stateService.getGroups()).thenReturn(List.of("Parent", "Managed"));
+            when(groupRepository.getAll(realmName)).thenReturn(List.of(parent, group("managedId", "Managed")));
+            when(groupRepository.getGroupByName(realmName, "Parent")).thenReturn(parent);
+            when(groupRepository.getSubGroups(realmName, "parentId")).thenReturn(List.of(manual));
+
+            RealmImport realmImport = realmImport();
+            realmImport.setGroups(List.of(parent));
+            return realmImport;
         }
 
         private RealmImport realmImport() {
