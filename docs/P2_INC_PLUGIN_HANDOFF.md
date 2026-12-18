@@ -205,7 +205,7 @@ This service contains the synchronization logic.
 
 Responsibilities:
 
-- call the Phase Two admin endpoints under `/admin/realms/{realm}/orgs`
+- call the Phase Two admin endpoints under `/realms/{realm}/orgs`
 - list organizations
 - create organizations
 - update organizations
@@ -465,10 +465,10 @@ Responsibilities:
 
 Endpoints used:
 
-- `GET /admin/realms/{realm}/orgs`
-- `POST /admin/realms/{realm}/orgs`
-- `PUT /admin/realms/{realm}/orgs/{id}`
-- `DELETE /admin/realms/{realm}/orgs/{id}`
+- `GET /realms/{realm}/orgs`
+- `POST /realms/{realm}/orgs`
+- `PUT /realms/{realm}/orgs/{id}`
+- `DELETE /realms/{realm}/orgs/{id}`
 
 This is a key design point: the commit does not call native Keycloak `realm.organizations()` APIs. It calls the P2-specific `/orgs` API surface.
 

@@ -39,7 +39,7 @@ import jakarta.ws.rs.core.Response;
 public interface P2OrganizationsResource {
 
     @GET
-    @Path("/admin/realms/{realm}/orgs")
+    @Path("/realms/{realm}/orgs")
     @Produces(MediaType.APPLICATION_JSON)
     List<P2OrganizationRepresentation> listOrganizations(
             @PathParam("realm") String realm,
@@ -49,12 +49,12 @@ public interface P2OrganizationsResource {
             @QueryParam("q") String query);
 
     @POST
-    @Path("/admin/realms/{realm}/orgs")
+    @Path("/realms/{realm}/orgs")
     @Consumes(MediaType.APPLICATION_JSON)
     Response createOrganization(@PathParam("realm") String realm, P2OrganizationRepresentation organization);
 
     @PUT
-    @Path("/admin/realms/{realm}/orgs/{id}")
+    @Path("/realms/{realm}/orgs/{id}")
     @Consumes(MediaType.APPLICATION_JSON)
     Response updateOrganization(
             @PathParam("realm") String realm,
@@ -62,6 +62,6 @@ public interface P2OrganizationsResource {
             P2OrganizationRepresentation organization);
 
     @DELETE
-    @Path("/admin/realms/{realm}/orgs/{id}")
+    @Path("/realms/{realm}/orgs/{id}")
     Response deleteOrganization(@PathParam("realm") String realm, @PathParam("id") String id);
 }
