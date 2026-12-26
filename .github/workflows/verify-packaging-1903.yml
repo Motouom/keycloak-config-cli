@@ -1,0 +1,64 @@
+name: Verify CLI packaging for 1903
+on:
+  push:
+    branches:
+      - verify/1903-cli-packaging-df44765f
+
+permissions:
+  contents: read
+
+jobs:
+  clean-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    env:
+      TESTCONTAINERS_RYUK_DISABLED: 'true'
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: ./mvnw -B -ntp clean install
+      - name: Check both executables
+        run: |
+          ls -l target/*.jar
+          for jar in target/*.jar; do
+            unzip -p "$jar" META-INF/MANIFEST.MF | grep '^Start-Class: de.adorsys.keycloak.config.KeycloakConfigApplication'
+            if unzip -Z1 "$jar" | grep '^BOOT-INF/lib/netty-'; then exit 1; fi
+          done
+
+  docker-import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build CLI Docker image
+        run: docker build -t local/cli:packaging --build-arg KEYCLOAK_VERSION=26.8.1 .
+      - name: Import twice with the CLI container and verify realm settings
+        run: |
+          set -euo pipefail
+          export KC_BOOTSTRAP_ADMIN_PASSWORD="$(openssl rand -hex 16)"
+          export KEYCLOAK_PASSWORD="$KC_BOOTSTRAP_ADMIN_PASSWORD"
+          echo "::add-mask::$KEYCLOAK_PASSWORD"
+          image=quay.io/keycloak/keycloak:26.8.1
+          docker pull "$image"
+          docker image inspect "$image" --format '{{index .RepoDigests 0}}'
+          docker run --name packaging-kc -d -p 127.0.0.1:18081:8080 -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD "$image" start-dev
+          trap 'docker rm -f packaging-kc' EXIT
+          url=http://127.0.0.1:18081
+          curl -fsS --retry-all-errors --retry 45 --retry-delay 2 "$url/realms/master" >/dev/null
+          mkdir -p /tmp/fixture
+          printf '%s\n' '{"realm":"packaging-standard-js","enabled":true,"displayName":"$(env:TEST_REALM_NAME)","accessTokenLifespan":"$${javascript: 7 * 60}"}' > /tmp/fixture/realm.json
+          for run in 1 2; do
+            docker run --rm --network host -e KEYCLOAK_URL="$url" -e KEYCLOAK_USER=admin -e KEYCLOAK_PASSWORD -e IMPORT_FILES_LOCATIONS='/config/*' -e IMPORT_VARSUBSTITUTION_ENABLED=true -e IMPORT_VARSUBSTITUTION_SCRIPTEVALUATIONENABLED=true -e TEST_REALM_NAME="smoke from env" -v /tmp/fixture:/config:ro local/cli:packaging
+            token=$(curl -fsS "$url/realms/master/protocol/openid-connect/token" -d grant_type=password -d client_id=admin-cli -d username=admin -d password="$KEYCLOAK_PASSWORD" | jq -er .access_token)
+            echo "::add-mask::$token"
+            curl -fsS -H "Authorization: Bearer $token" "$url/admin/realms/packaging-standard-js" | jq -e 'select(.enabled == true and .accessTokenLifespan == 420 and .displayName == "smoke from env") | [.id, .realm, .displayName, .accessTokenLifespan]' > "/tmp/state-$run"
+          done
+          diff -u /tmp/state-1 /tmp/state-2
+          echo "Verified repeated Docker import"
