@@ -27,6 +27,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.jar.JarFile;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PackagedJarIT {
@@ -38,9 +39,17 @@ class PackagedJarIT {
         assertTrue(libraries.stream().anyMatch(name -> name.startsWith("polyglot-")));
     }
 
+    @Test
+    void slimJarOmitsTheJavaScriptEngineAndTestLibraries() throws IOException {
+        List<String> libraries = librariesIn("keycloak-config-cli-slim.jar");
+        assertTrue(libraries.stream().noneMatch(name -> name.startsWith("js-language-")
+                || name.startsWith("polyglot-") || name.startsWith("truffle-") || name.startsWith("icu4j-")));
+    }
+
     private List<String> librariesIn(String name) throws IOException {
         String prefix = "BOOT-INF/lib/";
         try (JarFile jar = new JarFile(Path.of("target", name).toFile())) {
+            assertEquals(KeycloakConfigApplication.class.getName(), jar.getManifest().getMainAttributes().getValue("Start-Class"), name);
             List<String> libraries = jar.stream()
                     .map(entry -> entry.getName())
                     .filter(path -> path.startsWith(prefix) && path.endsWith(".jar"))
